@@ -202,7 +202,15 @@ The CLI and GUI can send traces of what they do to an OpenTelemetry endpoint suc
   - `OTEL_EXPORTER_OTLP_HEADERS` (`key=value,key=value`) and `OTEL_EXPORTER_OTLP_TIMEOUT` (milliseconds, default 5000).
   - `OTEL_SDK_DISABLED=true` turns export off.
   - `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` work from the environment only.
-- **Transport:** OTLP over plain `http://`, protobuf-encoded. HTTPS and gRPC aren't built in.
+- **Authentication:** send credentials as a header, e.g. Basic auth for Grafana Tempo behind a gateway.
+  Encode them with `printf '%s' 'user:password' | base64` (`echo` would add a newline):
+
+  ```sh
+  OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic dXNlcjpwYXNzd29yZA==
+  ```
+  - In `otel.env`, write the space after `Basic` as a space: values in the file are used as written. In the environment, `%20` works too.
+  - The file then holds a secret, so make it readable only by you (`chmod 600`).
+- **Transport:** OTLP over `http://` or `https://`, protobuf-encoded. HTTPS certificates are checked against the system's trust store, so a private CA installed there is accepted. gRPC isn't built in.
 - **Services:** `astrosharp-cli` and `astrosharp-gui`, tagged with `service.version`.
 - **Spans** cover each operation and processing stage:
   - The CLI's `run` span has `read_image`, `process` and `save_image` as children.
