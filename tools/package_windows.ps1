@@ -9,8 +9,12 @@
 #       rustup toolchain install stable-aarch64-pc-windows-msvc
 #       rustup target add x86_64-pc-windows-msvc --toolchain stable-aarch64-pc-windows-msvc
 #   - Visual Studio 2022 Build Tools with "MSVC v143 - VS 2022 C++ ARM64/ARM64EC build tools",
-#     "MSVC v143 - VS 2022 C++ x64/x86 build tools" and the Windows SDK;
+#     "MSVC v143 - VS 2022 C++ x64/x86 build tools", "C++ Clang Compiler for Windows" and the
+#     Windows SDK. aws-lc-sys, the crypto library behind HTTPS tracing, needs clang-cl for its
+#     ARM64 assembly;
 #   - Inno Setup 6 (winget install --id JRSoftware.InnoSetup -e).
+# NASM is optional: aws-lc-sys uses it for the x64 build's assembly if it's on the PATH, and
+# otherwise the prebuilt objects that ship with the crate.
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -41,6 +45,18 @@ if (-not $iscc) {
 if (-not $iscc) {
     throw 'Inno Setup 6 not found; install it with: winget install --id JRSoftware.InnoSetup -e'
 }
+
+# aws-lc-sys finds clang-cl on the PATH or in Visual Studio's Clang component. Without it,
+# MSVC skips the ARM64 assembly and the build fails much later with LNK1181.
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$hasClang = (Get-Command clang-cl.exe -ErrorAction SilentlyContinue) -or ((Test-Path $vswhere) -and
+    (& $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath))
+if (-not $hasClang) {
+    throw "clang-cl not found; add the 'C++ Clang Compiler for Windows' component to Visual Studio 2022 Build Tools"
+}
+# Lets aws-lc-sys use its prebuilt x64 assembly objects when NASM isn't installed; it still
+# prefers NASM when it's on the PATH.
+if (-not $env:AWS_LC_SYS_PREBUILT_NASM) { $env:AWS_LC_SYS_PREBUILT_NASM = '1' }
 
 $version = ((cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
     Where-Object name -eq 'astrosharp-gui').version
