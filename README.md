@@ -146,7 +146,9 @@ powershell -ExecutionPolicy Bypass -File tools\package_windows.ps1
 - **Output:** `target\release\bundle\windows\AstroSharp-<version>-setup.exe`.
 - **Prerequisites:**
   - Rust's native ARM64 toolchain, with the x64 target added: `rustup toolchain install stable-aarch64-pc-windows-msvc`, then `rustup target add x86_64-pc-windows-msvc --toolchain stable-aarch64-pc-windows-msvc`. It needn't be your default; an x64 default runs under emulation and is noticeably slower.
-  - Visual Studio 2022 Build Tools with **MSVC v143 – VS 2022 C++ ARM64/ARM64EC build tools**, **MSVC v143 – VS 2022 C++ x64/x86 build tools** and a Windows SDK.
+  - Visual Studio 2022 Build Tools with **MSVC v143 – VS 2022 C++ ARM64/ARM64EC build tools**, **MSVC v143 – VS 2022 C++ x64/x86 build tools**, **C++ Clang Compiler for Windows** and a Windows SDK.
+    - The Clang component provides `clang-cl`, which aws-lc-sys (the crypto library behind HTTPS tracing) needs for its ARM64 assembly. The script stops early if it's missing.
+    - NASM is optional. aws-lc-sys uses it for the x64 assembly if it's on the PATH; otherwise the script lets it use the prebuilt objects that ship with the crate.
   - Inno Setup 6: `winget install --id JRSoftware.InnoSetup -e`.
 - **The installer:**
   - Installs for the current user only, with no administrator rights needed, into `%LOCALAPPDATA%\Programs\AstroSharp`.
